@@ -1,0 +1,46 @@
+# Jenkins + Docker-in-Docker (DinD)
+
+networks:
+  jenkins:
+    name: jenkins
+
+volumes:
+  jenkins-data:
+  docker-certs-ca:
+  docker-certs-client:
+  docker-data:
+
+services:
+  docker:
+    image: docker:27-dind
+    privileged: true
+    environment:
+      - DOCKER_TLS_CERTDIR=/certs
+    volumes:
+      - docker-certs-ca:/certs/ca
+      - docker-certs-client:/certs/client
+      - docker-data:/var/lib/docker
+      - jenkins-data:/var/jenkins_home        # <-- add this
+    networks:
+      jenkins:
+        aliases: [docker]
+
+  jenkins:
+    build:
+      context: ./jenkins
+    user: "root"
+    environment:
+      - DOCKER_HOST=tcp://docker:2376
+      - DOCKER_CERT_PATH=/certs/client
+      - DOCKER_TLS_VERIFY=1
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - docker-certs-client:/certs/client:ro
+    depends_on:
+      - docker
+    networks:
+      - jenkins
+
